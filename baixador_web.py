@@ -76,6 +76,9 @@ try:
 except OSError:
     ARQ_LOG = None
 
+COOKIES_SALVO = Path(__file__).with_name("cookies.txt")
+COOKIES_LOGIN = {"SID", "__Secure-1PSID", "__Secure-3PSID", "LOGIN_INFO", "SAPISID", "SSID", "HSID"}
+NAVEGADORES = ("firefox", "chrome", "brave", "edge", "opera", "vivaldi", "chromium")
 DownloadCancelled = getattr(yt_dlp.utils, "DownloadCancelled", Exception)
 
 # ---------------------------------------------------------------- estado ----
@@ -126,6 +129,75 @@ class LoggerYtdlp:
         log.error("%s %s", self.p, msg)
 
 
+def _json_para_netscape(dados):
+    """Converte cookies exportados em JSON (formato de extensões) para Netscape."""
+    linhas = []
+    for c in dados:
+        if not isinstance(c, dict) or "name" not in c or "domain" not in c:
+            continue
+        dominio = c["domain"]
+        sub = "FALSE" if c.get("hostOnly") else "TRUE"
+        if sub == "TRUE" and not dominio.startswith("."):
+            dominio = "." + dominio
+        expira = int(c.get("expirationDate") or c.get("expires") or 0)
+        linhas.append("\t".join([dominio, sub, c.get("path", "/"),
+                                 "TRUE" if c.get("secure") else "FALSE",
+                                 str(max(expira, 0)), c["name"], str(c.get("value", ""))]))
+    return linhas
+
+
+def analisar_cookies(texto):
+    """Valida e normaliza um cookies.txt. Retorna (conteudo_netscape, info) ou lança ValueError."""
+    texto = (texto or "").lstrip("\ufeff").strip()
+    if not texto:
+        raise ValueError("O arquivo está vazio.")
+    if texto.startswith("["):
+        try:
+            linhas = _json_para_netscape(json.loads(texto))
+        except json.JSONDecodeError as e:
+            raise ValueError(f"JSON inválido: {e}") from None
+    else:
+        linhas = []
+        for ln in texto.splitlines():
+            ln = ln.rstrip("\r")
+            if not ln.strip() or (ln.startswith("#") and not ln.startswith("#HttpOnly_")):
+                continue
+            if len(ln.split("\t")) != 7:
+                raise ValueError("Formato não reconhecido. Exporte no formato Netscape (cookies.txt).")
+            linhas.append(ln)
+    if not linhas:
+        raise ValueError("Nenhum cookie encontrado no arquivo.")
+
+    yt, login, expiracoes = 0, set(), []
+    for ln in linhas:
+        dominio, _, _, _, expira, nome, _ = ln.split("\t")
+        if "youtube.com" in dominio:
+            yt += 1
+            if nome in COOKIES_LOGIN:
+                login.add(nome)
+                if expira.isdigit() and int(expira) > 0:
+                    expiracoes.append(int(expira))
+    if yt == 0:
+        raise ValueError("Não há cookies do youtube.com. Exporte estando na página do YouTube.")
+    if not login:
+        raise ValueError("Os cookies não têm login. Entre na sua conta no YouTube e exporte de novo.")
+    expira = min(expiracoes) if expiracoes else None
+    if expira and expira < time.time():
+        raise ValueError("Esses cookies já expiraram. Exporte de novo.")
+    conteudo = "# Netscape HTTP Cookie File\n" + "\n".join(linhas) + "\n"
+    return conteudo, {"youtube": yt, "expira": expira}
+
+
+def info_cookies_salvo():
+    if not COOKIES_SALVO.is_file():
+        return {"existe": False}
+    try:
+        _, info = analisar_cookies(COOKIES_SALVO.read_text(encoding="utf-8", errors="replace"))
+        return {"existe": True, "ok": True, **info}
+    except ValueError as e:
+        return {"existe": True, "ok": False, "erro": str(e)}
+
+
 def _fmt_bytes(b):
     if not b:
         return "?"
@@ -143,8 +215,20 @@ def diagnostico(msg, avisos):
         dicas.append("instale o Deno (winget install DenoLand.Deno) e reinicie o Baixador")
     if "Requested format is not available" in texto and not TEM_FFMPEG:
         dicas.append("instale o ffmpeg (winget install ffmpeg)")
-    if "Sign in to confirm" in texto or "not a bot" in texto:
-        dicas.append("o YouTube pediu login/verificação; espere um pouco ou baixe menos vídeos ao mesmo tempo")
+    if "confirm your age" in texto or "age-restricted" in texto or "inappropriate for some users" in texto:
+        dicas.append("vídeo com restrição de idade: carregue um cookies.txt de uma conta 18+ "
+                     "(botão \"Carregar cookies.txt\") e clique em Tentar de novo")
+    elif "not a bot" in texto:
+        dicas.append("o YouTube desconfiou de robô: use \"Cookies\" do navegador logado, "
+                     "espere um pouco ou baixe menos vídeos ao mesmo tempo")
+    elif "Sign in" in texto or "--cookies" in texto:
+        dicas.append("o YouTube pediu login: escolha seu navegador em \"Cookies\" e tente de novo")
+    if "cookies" in texto.lower() and ("expired" in texto.lower() or "no longer valid" in texto.lower()):
+        dicas.append("os cookies expiraram: exporte um cookies.txt novo e carregue de novo")
+    if ("cookie" in texto.lower() and ("DPAPI" in texto or "Could not copy" in texto
+                                       or "decrypt" in texto.lower() or "locked" in texto.lower())):
+        dicas.append("não deu para ler os cookies: feche o navegador totalmente e tente de novo, "
+                     "ou use \"Carregar cookies.txt\" (mais confiável)")
     if "Requested format is not available" in texto or "HTTP Error 403" in texto:
         dicas.append('atualize o yt-dlp: pip install -U "yt-dlp[default]"')
     return "; ".join(dict.fromkeys(dicas))
@@ -153,7 +237,7 @@ def diagnostico(msg, avisos):
 def limpar_erro(msg):
     msg = re.sub(r"\x1b\[[0-9;]*m", "", str(msg or ""))
     msg = msg.replace("ERROR: ", "").strip()
-    return msg[:300] or "Erro desconhecido"
+    return msg[:400] or "Erro desconhecido"
 
 
 def montar_opcoes(o, hook, pp_hook, logger, tentativa=0):
@@ -172,6 +256,21 @@ def montar_opcoes(o, hook, pp_hook, logger, tentativa=0):
         "noplaylist": not o["playlist"],
         "ignoreerrors": False,
     }
+    cookies = o.get("cookies") or ""
+    if cookies == "salvo":
+        if not COOKIES_SALVO.is_file():
+            raise ValueError("Nenhum cookies.txt carregado. Use o botão \"Carregar cookies.txt\".")
+        opcoes["cookiefile"] = str(COOKIES_SALVO)
+        log.info("usando cookies.txt salvo (%s)", COOKIES_SALVO)
+    elif cookies == "arquivo":
+        arq = Path(o.get("cookiesArquivo") or "").expanduser()
+        if not arq.is_file():
+            raise ValueError(f"Arquivo de cookies não encontrado: {arq}")
+        opcoes["cookiefile"] = str(arq)
+        log.info("usando cookies do arquivo %s", arq)
+    elif cookies in NAVEGADORES:
+        opcoes["cookiesfrombrowser"] = (cookies,)
+        log.info("usando cookies do navegador %s", cookies)
     if JS_RUNTIMES:
         opcoes["js_runtimes"] = JS_RUNTIMES
         if not TEM_EJS:
@@ -394,7 +493,8 @@ class Handler(BaseHTTPRequestHandler):
             with cond:
                 lista = [publico(jobs[i]) for i in ordem]
             self._json({"jobs": lista, "ffmpeg": TEM_FFMPEG, "js": list(JS_RUNTIMES),
-                        "pastaPadrao": PASTA_PADRAO, "paralelos": config["paralelos"]})
+                        "pastaPadrao": PASTA_PADRAO, "paralelos": config["paralelos"],
+                        "cookiesSalvo": info_cookies_salvo()})
         else:
             self._json({"erro": "não encontrado"}, 404)
 
@@ -417,6 +517,8 @@ class Handler(BaseHTTPRequestHandler):
                 "legendas": bool(dados.get("legendas")),
                 "playlist": bool(dados.get("playlist")),
                 "pasta": str(dados.get("pasta") or PASTA_PADRAO),
+                "cookies": dados.get("cookies") if dados.get("cookies") in (*NAVEGADORES, "arquivo", "salvo") else "",
+                "cookiesArquivo": str(dados.get("cookiesArquivo") or ""),
             }
             try:
                 Path(opcoes["pasta"]).expanduser().mkdir(parents=True, exist_ok=True)
@@ -435,8 +537,9 @@ class Handler(BaseHTTPRequestHandler):
                     }
                     ordem.append(jid)
                 cond.notify_all()
-            log.info("+ %d link(s) adicionados à fila (modo=%s, qualidade=%s, legendas=%s, playlist=%s)",
-                     len(urls), opcoes["modo"], opcoes["qualidade"], opcoes["legendas"], opcoes["playlist"])
+            log.info("+ %d link(s) adicionados à fila (modo=%s, qualidade=%s, legendas=%s, playlist=%s, cookies=%s)",
+                     len(urls), opcoes["modo"], opcoes["qualidade"], opcoes["legendas"], opcoes["playlist"],
+                     opcoes["cookies"] or "nenhum")
             for u in urls:
                 log.info("    %s", u)
             return self._json({"ok": True, "adicionados": len(urls)})
@@ -461,6 +564,9 @@ class Handler(BaseHTTPRequestHandler):
                 j = jobs.get(dados.get("id"))
                 if j and j["status"] in ("erro", "cancelado"):
                     log.info("[%s] repetindo: %s", j["id"], j["url"])
+                    if "cookies" in dados:
+                        j["opcoes"] = dict(j["opcoes"], cookies=dados.get("cookies") or "",
+                                           cookiesArquivo=str(dados.get("cookiesArquivo") or ""))
                     j.update(status="fila", erro=None, pct=None, cancelar=False, fim=None)
                     ordem.remove(j["id"])
                     ordem.append(j["id"])
@@ -481,6 +587,26 @@ class Handler(BaseHTTPRequestHandler):
                 config["paralelos"] = max(1, min(6, int(dados.get("n") or 2)))
                 log.info("downloads simultâneos: %d", config["paralelos"])
                 cond.notify_all()
+            return self._json({"ok": True})
+
+        if self.path == "/api/cookies":
+            try:
+                conteudo, info = analisar_cookies(dados.get("conteudo"))
+            except ValueError as e:
+                log.warning("cookies.txt recusado: %s", e)
+                return self._json({"erro": str(e)}, 400)
+            COOKIES_SALVO.write_text(conteudo, encoding="utf-8")
+            try:
+                os.chmod(COOKIES_SALVO, 0o600)
+            except OSError:
+                pass
+            log.info("cookies.txt salvo em %s (%d cookies do YouTube)", COOKIES_SALVO, info["youtube"])
+            return self._json({"ok": True, **info})
+
+        if self.path == "/api/cookies/remover":
+            if COOKIES_SALVO.is_file():
+                COOKIES_SALVO.unlink()
+                log.info("cookies.txt removido")
             return self._json({"ok": True})
 
         if self.path == "/api/abrir":
@@ -585,6 +711,12 @@ PAGINA = r"""<!DOCTYPE html>
   .badge.concluido{color:var(--ok);border-color:#1f4a33;background:#0f2219}
   .badge.erro{color:var(--err);border-color:#5a2229;background:#2a1014}
   .icon{width:15px;height:15px}
+  .cookiebox{margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#12141880}
+  .cookieact{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:40px}
+  .cstatus{font-size:12.5px;color:var(--muted)}
+  .cstatus.ok{color:var(--ok)} .cstatus.bad{color:var(--err)}
+  .ajuda{margin:12px 0 0;padding-left:20px;color:var(--muted);font-size:13px;line-height:1.7}
+  .ajuda b{color:var(--text)} .ajuda code{background:#0f1115;padding:1px 5px;border-radius:5px;border:1px solid var(--line)}
   @media (max-width:640px){
     .item{grid-template-columns:84px 1fr}
     .thumb{width:84px}
@@ -628,6 +760,38 @@ PAGINA = r"""<!DOCTYPE html>
       <div class="field grow"><span>Salvar em</span>
         <input type="text" id="pasta" spellcheck="false">
       </div>
+    </div>
+
+    <div class="cookiebox">
+      <div class="row" style="margin-top:0">
+        <div class="field"><span>Cookies (vídeos com idade / login)</span>
+          <select id="cookies">
+            <option value="">Não usar</option>
+            <option value="salvo">cookies.txt carregado</option>
+            <option value="firefox">Ler do Firefox</option>
+            <option value="chrome">Ler do Chrome</option>
+            <option value="brave">Ler do Brave</option>
+            <option value="edge">Ler do Edge</option>
+          </select>
+        </div>
+        <div class="field grow"><span>&nbsp;</span>
+          <div class="cookieact">
+            <button class="btn sm" id="carregarCookies" type="button">Carregar cookies.txt</button>
+            <input type="file" id="arqCookies" accept=".txt,.json,text/plain,application/json" hidden>
+            <button class="btn sm ghost" id="removerCookies" type="button" style="display:none">Remover</button>
+            <button class="btn sm ghost" id="ajudaCookies" type="button">Como exportar?</button>
+            <span id="statusCookies" class="cstatus"></span>
+          </div>
+        </div>
+      </div>
+      <ol class="ajuda" id="passosCookies" hidden>
+        <li>No navegador (Brave, Chrome, Edge…), instale a extensão <b>Get cookies.txt LOCALLY</b> na Chrome Web Store.</li>
+        <li>Abra o <b>youtube.com</b> logado numa conta <b>maior de 18 anos</b>.</li>
+        <li>Clique na extensão e em <b>Export</b> (formato Netscape). Ela salva um <code>cookies.txt</code>.</li>
+        <li>Aqui, clique em <b>Carregar cookies.txt</b> e escolha esse arquivo. Pronto: ele fica salvo e é usado nos próximos downloads.</li>
+        <li>Quando vídeos com idade voltarem a falhar (os cookies expiram), exporte e carregue de novo.</li>
+        <li><b>Não compartilhe</b> esse arquivo: ele dá acesso à sua conta.</li>
+      </ol>
     </div>
 
     <div class="checks">
@@ -694,12 +858,43 @@ function setModo(v){
 $("#links").addEventListener("input", atualizarContagem);
 $("#links").addEventListener("keydown", e=>{ if((e.ctrlKey||e.metaKey) && e.key==="Enter") baixar(); });
 document.querySelectorAll("#modo button").forEach(b=>b.onclick=()=>setModo(b.dataset.v));
-["qualidade","playlist","legendas","pasta"].forEach(id=>{
+["qualidade","playlist","legendas","pasta","cookies"].forEach(id=>{
   const el = $("#"+id);
   const v = store.get(id, null);
   if(v!==null){ if(el.type==="checkbox") el.checked=v; else el.value=v; }
   el.addEventListener("change", ()=>store.set(id, el.type==="checkbox"?el.checked:el.value));
 });
+const cookiesAtuais = ()=>({cookies: $("#cookies").value});
+$("#ajudaCookies").onclick = ()=>{ const o=$("#passosCookies"); o.hidden=!o.hidden; };
+$("#carregarCookies").onclick = ()=>$("#arqCookies").click();
+$("#arqCookies").onchange = async e=>{
+  const f = e.target.files[0]; e.target.value = "";
+  if(!f) return;
+  const st = $("#statusCookies");
+  try{
+    const r = await api("/api/cookies", {conteudo: await f.text()});
+    LOG("cookies.txt carregado:", r.youtube, "cookies do YouTube");
+    $("#cookies").value = "salvo"; store.set("cookies", "salvo");
+    st.className = "cstatus ok"; st.textContent = "Carregado ✓";
+    atualizar();
+  }catch(err){ st.className="cstatus bad"; st.textContent = err.message; console.error("[Baixador] cookies:", err.message); }
+};
+$("#removerCookies").onclick = async ()=>{
+  await api("/api/cookies/remover", {});
+  if($("#cookies").value==="salvo"){ $("#cookies").value=""; store.set("cookies",""); }
+  atualizar();
+};
+function mostrarCookies(c){
+  const st = $("#statusCookies");
+  if(st.dataset.lock) return;
+  $("#removerCookies").style.display = c && c.existe ? "" : "none";
+  $("#carregarCookies").textContent = c && c.existe ? "Trocar cookies.txt" : "Carregar cookies.txt";
+  if(!c || !c.existe){ st.className="cstatus"; st.textContent="Nenhum cookies.txt carregado"; return; }
+  if(!c.ok){ st.className="cstatus bad"; st.textContent=c.erro; return; }
+  const dias = c.expira ? Math.floor((c.expira*1000 - Date.now())/86400000) : null;
+  st.className = "cstatus ok";
+  st.textContent = `✓ ${c.youtube} cookies do YouTube` + (dias!=null ? ` · expira em ${dias} dia${dias===1?"":"s"}` : "");
+}
 $("#paralelos").onchange = e => api("/api/paralelos", {n:+e.target.value}).catch(()=>{});
 $("#colar").onclick = async ()=>{
   try{
@@ -724,7 +919,8 @@ async function baixar(){
     await api("/api/adicionar", {
       urls, modo, qualidade: $("#qualidade").value,
       legendas: $("#legendas").checked, playlist: $("#playlist").checked,
-      pasta: $("#pasta").value.trim() || pastaPadrao
+      pasta: $("#pasta").value.trim() || pastaPadrao,
+      ...cookiesAtuais()
     });
     $("#links").value = ""; atualizarContagem(); atualizar();
   }catch(e){ $("#msg").textContent = e.message; $("#baixar").disabled = false; }
@@ -809,12 +1005,13 @@ function renderItem(el, j){
   if(r.estado !== chave){
     r.estado = chave; r.btns.replaceChildren();
     if(ativo || j.status==="fila") r.btns.append(botao("Cancelar", ()=>api("/api/cancelar",{id:j.id}).then(atualizar)));
-    if(j.status==="erro" || j.status==="cancelado") r.btns.append(botao("Tentar de novo", ()=>api("/api/repetir",{id:j.id}).then(atualizar)));
+    if(j.status==="erro" || j.status==="cancelado") r.btns.append(botao("Tentar de novo", ()=>api("/api/repetir",{id:j.id, ...cookiesAtuais()}).then(atualizar)));
     if(j.status==="concluido") r.btns.append(botao("Abrir pasta", ()=>api("/api/abrir",{caminho:j.arquivo||j.pasta})));
   }
 }
 
 let ffmpegMostrado = false;
+let ffCookiesInit = false;
 async function atualizar(){
   let d;
   try{ d = await api("/api/estado"); }
@@ -829,6 +1026,9 @@ async function atualizar(){
   $("#ffpill").innerHTML = d.ffmpeg
     ? '<span class="dot" style="background:var(--ok)"></span><span>ffmpeg ok · qualidade máxima</span>'
     : '<span class="dot" style="background:var(--accent)"></span><span>sem ffmpeg · qualidade limitada</span>';
+  if(!ffCookiesInit){ ffCookiesInit = true;
+    if(d.cookiesSalvo && d.cookiesSalvo.ok && store.get("cookies", null)===null) $("#cookies").value = "salvo"; }
+  mostrarCookies(d.cookiesSalvo);
   $("#jspill").innerHTML = d.js && d.js.length
     ? `<span class="dot" style="background:var(--ok)"></span><span>JS: ${d.js.join(", ")}</span>`
     : '<span class="dot" style="background:var(--err)"></span><span>sem Deno/Node · YouTube pode falhar</span>';

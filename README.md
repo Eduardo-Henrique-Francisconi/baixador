@@ -13,6 +13,7 @@ Interface web local para baixar vídeos e áudios do YouTube (e de outros sites 
 - **Progresso detalhado:** miniatura, título, porcentagem, velocidade e tempo restante.
 - **Ações por item:** cancelar, tentar de novo e abrir a pasta.
 - **Logs completos** no terminal e no arquivo `baixador.log`.
+- **Suporte a cookies**, para vídeos com restrição de idade ou que pedem login.
 - **Dicas na tela** quando algo dá errado, como a falta do ffmpeg ou do Deno.
 - **Só local:** o servidor escuta apenas em `127.0.0.1` e recusa pedidos vindos de outros sites.
 
@@ -90,6 +91,19 @@ python baixar_youtube.py URL --legendas           # baixa legendas pt/en
 python baixar_youtube.py URL --pasta "C:/Videos"  # pasta de destino
 ```
 
+## Vídeos com restrição de idade (cookies)
+
+Alguns vídeos só abrem para uma conta logada e maior de 18 anos. Para baixar esses vídeos:
+
+1. No navegador, instale a extensão **Get cookies.txt LOCALLY**.
+2. Abra o **youtube.com** logado numa conta 18+.
+3. Clique na extensão e em **Export**, que salva um `cookies.txt`.
+4. No Baixador, clique em **Carregar cookies.txt** e escolha o arquivo.
+
+O arquivo é validado, salvo como `cookies.txt` ao lado do script (fora do git) e usado nos próximos downloads. Quando os cookies expirarem, exporte e carregue de novo. **Não compartilhe esse arquivo:** ele dá acesso à sua conta.
+
+O Baixador também consegue ler os cookies direto do navegador. No Windows, porém, o Chrome, o Brave e o Edge costumam travar ou criptografar esses cookies, por isso o cookies.txt é o caminho mais confiável.
+
 ## Problemas comuns
 
 | Erro | Solução |
@@ -97,7 +111,9 @@ python baixar_youtube.py URL --pasta "C:/Videos"  # pasta de destino
 | `Requested format is not available` | Instale o Deno e o ffmpeg, e depois rode `pip install -U "yt-dlp[default]"`. |
 | `No supported JavaScript runtime` | Instale o Deno (ou Node.js) e reabra o terminal. |
 | `HTTP Error 403` | Atualize o yt-dlp: `pip install -U "yt-dlp[default]"`. |
-| `Sign in to confirm you're not a bot` | Espere um pouco e baixe menos vídeos ao mesmo tempo. |
+| `Sign in to confirm your age` | Carregue um `cookies.txt` de uma conta 18+ (veja acima). |
+| `Sign in to confirm you're not a bot` | Carregue um `cookies.txt`, espere um pouco e baixe menos vídeos ao mesmo tempo. |
+| `Could not copy Chrome cookie database` | Feche o navegador totalmente ou use o `cookies.txt`. |
 | Indicador "sem ffmpeg" na página | Instale o ffmpeg e reinicie o programa. |
 
 O YouTube muda com frequência. Quando algo parar de funcionar, o primeiro passo é sempre atualizar o yt-dlp.
