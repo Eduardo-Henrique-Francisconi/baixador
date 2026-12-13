@@ -1,0 +1,109 @@
+# Baixador
+
+Interface web local para baixar vídeos e áudios do YouTube (e de outros sites suportados pelo [yt-dlp](https://github.com/yt-dlp/yt-dlp)). Cole vários links de uma vez, escolha o formato e acompanhe o progresso de cada download.
+
+![Tela do Baixador](docs/screenshot.png)
+
+## Recursos
+
+- **Vários links de uma vez:** cole um por linha. Links repetidos são ignorados.
+- **Fila com downloads simultâneos:** escolha de 1 a 6 downloads ao mesmo tempo.
+- **Vídeo em MP4**, com limite de qualidade (de 4K a 360p), ou **só o áudio em MP3**.
+- **Playlists inteiras** e **legendas** (pt / en), se quiser.
+- **Progresso detalhado:** miniatura, título, porcentagem, velocidade e tempo restante.
+- **Ações por item:** cancelar, tentar de novo e abrir a pasta.
+- **Logs completos** no terminal e no arquivo `baixador.log`.
+- **Dicas na tela** quando algo dá errado, como a falta do ffmpeg ou do Deno.
+- **Só local:** o servidor escuta apenas em `127.0.0.1` e recusa pedidos vindos de outros sites.
+
+## Requisitos
+
+| O quê | Para quê | Obrigatório? |
+|---|---|---|
+| Python 3.9+ | Rodar o programa | Sim |
+| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Fazer os downloads | Sim |
+| [Deno](https://deno.com) (ou Node.js) | Resolver os desafios de JavaScript do YouTube | Sim, para o YouTube |
+| [ffmpeg](https://ffmpeg.org) | Juntar vídeo e áudio em alta qualidade e gerar MP3 | Recomendado |
+
+Sem o **Deno**, o YouTube costuma dar o erro `Requested format is not available`. Sem o **ffmpeg**, a qualidade fica limitada (geralmente 360p a 720p) e o áudio não é convertido para MP3.
+
+## Instalação
+
+```bash
+git clone https://github.com/SEU-USUARIO/baixador.git
+cd baixador
+pip install -r requirements.txt
+```
+
+Instale o Deno e o ffmpeg:
+
+**Windows**
+```powershell
+winget install DenoLand.Deno
+winget install ffmpeg
+```
+
+**macOS**
+```bash
+brew install deno ffmpeg
+```
+
+**Linux (Debian/Ubuntu)**
+```bash
+curl -fsSL https://deno.land/install.sh | sh
+sudo apt install ffmpeg
+```
+
+Depois de instalar, **feche e abra o terminal de novo** para ele encontrar os programas.
+
+## Uso
+
+### Interface web
+
+```bash
+python baixador_web.py
+```
+
+O navegador abre sozinho em `http://127.0.0.1:8765`. Se essa porta estiver ocupada, o programa usa a próxima livre.
+
+1. Cole os links na caixa de texto, um por linha.
+2. Escolha o formato, a qualidade, quantos downloads simultâneos e a pasta de destino.
+3. Clique em **Baixar** (ou aperte `Ctrl + Enter`).
+
+Por padrão, os arquivos vão para `~/Downloads/Baixador`.
+
+Para ver também o debug completo do yt-dlp:
+
+```bash
+python baixador_web.py --verbose
+```
+
+### Linha de comando
+
+Para algo rápido, sem interface:
+
+```bash
+python baixar_youtube.py URL [URL ...]
+python baixar_youtube.py URL --audio              # só o áudio, em mp3
+python baixar_youtube.py URL --qualidade 720      # no máximo 720p
+python baixar_youtube.py URL --legendas           # baixa legendas pt/en
+python baixar_youtube.py URL --pasta "C:/Videos"  # pasta de destino
+```
+
+## Problemas comuns
+
+| Erro | Solução |
+|---|---|
+| `Requested format is not available` | Instale o Deno e o ffmpeg, e depois rode `pip install -U "yt-dlp[default]"`. |
+| `No supported JavaScript runtime` | Instale o Deno (ou Node.js) e reabra o terminal. |
+| `HTTP Error 403` | Atualize o yt-dlp: `pip install -U "yt-dlp[default]"`. |
+| `Sign in to confirm you're not a bot` | Espere um pouco e baixe menos vídeos ao mesmo tempo. |
+| Indicador "sem ffmpeg" na página | Instale o ffmpeg e reinicie o programa. |
+
+O YouTube muda com frequência. Quando algo parar de funcionar, o primeiro passo é sempre atualizar o yt-dlp.
+
+Se o problema continuar, rode com `--verbose` e veja o arquivo `baixador.log`.
+
+## Aviso
+
+Use este programa apenas para baixar conteúdo que você tem o direito de baixar, como vídeos seus, conteúdo com licença livre ou casos em que o autor permite. Respeite os direitos autorais e os termos de uso de cada site.

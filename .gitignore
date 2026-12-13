@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+baixador.log
+downloads/
+*.part
+*.ytdl
+.venv/
+criar_repo.bat
