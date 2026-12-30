@@ -1,8 +1,8 @@
 {
   "aviso": "",
   "extensao": {
-    "versao": "2.6.3",
-    "novidades": "A página de atualização explica como ligar a edição de pastas no Brave."
+    "versao": "2.7.0",
+    "novidades": "O botão Atualizar grava os arquivos novos em Downloads\\Baixador-extensao, sem precisar ligar nada no Brave."
   },
   "apk": {
     "versionCode": 12,

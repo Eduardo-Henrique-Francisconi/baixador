@@ -136,7 +136,7 @@ Para vídeos com restrição de idade, carregue o `cookies.txt` de uma **conta s
 O app e a extensão procuram versões novas neste repositório (arquivo [`atualizacao.json`](atualizacao.json)):
 
 - **App Android:** ao abrir (no máximo a cada 6 horas) ele consulta o GitHub. Se houver versão nova, mostra uma faixa azul e uma notificação; toque em **Baixar e instalar** e confirme na tela do Android. Nenhum app pode se instalar sem essa confirmação. O yt-dlp de dentro do app também se atualiza sozinho a cada 12 horas.
-- **Extensão:** de hora em hora (e sempre que você abre o popup) ela consulta o GitHub. Se houver versão nova, aparece uma **notificação** e uma faixa azul no popup com o botão **Atualizar agora**. O botão abre a página de atualização: na primeira vez você escolhe a pasta `extensao` (a mesma carregada em `brave://extensions`) e permite que a extensão edite essa pasta. A partir daí ela baixa do GitHub só os arquivos que mudaram, confere cada um e se recarrega sozinha. Nada é instalado no Windows. Também dá para abrir a página por ⚙ → **Procurar atualização**.
+- **Extensão:** com a extensão na pasta `Downloads\Baixador-extensao`, ela consulta o GitHub de hora em hora (e sempre que você abre o popup). Se houver versão nova, aparece uma **notificação** e uma faixa azul no popup com o botão **Atualizar agora**, que baixa só os arquivos que mudaram, grava por cima nessa pasta (como downloads normais, que somem da lista em seguida) e recarrega a extensão. Nada é instalado no Windows e não é preciso ligar nenhuma opção do navegador.
 
 ### Aviso "o YouTube mudou algo"
 
