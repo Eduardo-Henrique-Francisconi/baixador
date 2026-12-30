@@ -152,6 +152,75 @@ Para avisar todo mundo de um problema conhecido, preencha o campo `"aviso"` do `
 2. Compile o APK assinado e coloque na pasta `release/` (fora do git) o APK com o nome que está no `atualizacao.json`, o zip da extensão e um `NOTAS.md` com as novidades.
 3. Rode `publicar.bat`: ele faz o commit, o push e cria a versão na página de Releases. Ele se recusa a enviar a chave de assinatura ou um `cookies.txt`.
 
+## Continuar o projeto em outro chat de IA
+
+Para pedir mudanças a outra IA (ou num chat novo), copie e cole a mensagem abaixo no começo da conversa. Depois descreva o que quer mudar.
+
+```text
+Estou continuando o projeto "Baixador": https://github.com/Eduardo-Henrique-Francisconi/baixador
+(público). Leia o README.md inteiro, principalmente a seção "Continuar o projeto em outro chat de IA",
+antes de mudar qualquer coisa. Responda em português do Brasil.
+```
+
+### O que é cada parte
+
+| Parte | Onde | Tecnologia | Versão atual |
+|---|---|---|---|
+| Baixador para PC | `baixador_web.py`, `baixar_youtube.py` | Python + yt-dlp, servidor local em `127.0.0.1:8765` | — |
+| App Android "Baixar Vídeos" | `android/` | Kotlin + Jetpack Compose, yt-dlp embutido (youtubedl-android 0.18.1) | 1.7.1 (versionCode 12) |
+| Extensão de navegador | `extensao/` | Manifest V3, sem programa externo; ffmpeg.wasm e yt-dlp-ejs embutidos | 2.7.1 |
+| Atualizações | `atualizacao.json` | lido pelo app e pela extensão no GitHub (raw) | — |
+
+### Arquivos principais
+
+**Extensão (`extensao/`)**
+- `manifest.json`: versão e permissões. Toda versão nova precisa subir o `version` aqui **e** no `atualizacao.json`.
+- `background.js`: service worker. Fila de downloads, regras de rede (declarativeNetRequest para trocar User-Agent/Cookie/Origin só nos pedidos da própria extensão), menu do botão direito, aviso "o YouTube mudou algo" (`ehQuebra`, `anotarYoutube`) e checagem de versão nova com notificação (`verificarAtualizacao`, de hora em hora e ao abrir o popup).
+- `extratores.js`: **a parte que mais quebra quando os sites mudam.** Lê os links de vídeo/áudio/imagem:
+  - YouTube sem login: cliente **VISIONOS** da InnerTube, com `visitorData` tirado da página do vídeo (os clientes ANDROID_VR e iOS passaram a exigir PO token e davam HTTP 403 no download).
+  - YouTube com login (restrição de idade): cliente **TVHTML5** na ordem do yt-dlp (`tv_downgraded` 5.x primeiro, depois Samsung, e a versão 7 por último, porque ela recebe o modo SABR, sem links). Usa os cookies do `cookies.txt` (só ele; o login do navegador foi removido de propósito), cabeçalho `Authorization` SAPISIDHASH com o ID da sessão (`_u`) e player `player_ias_tcl`. Os links vêm embaralhados e são resolvidos pelo **yt-dlp-ejs** dentro de `sandbox.html`. A sandbox é recriada a cada uso, porque trava quando é reaproveitada.
+  - X: API pública `api.fxtwitter.com`, com o endpoint `cdn.syndication.twimg.com` de reserva (esse passou a responder 403).
+  - Pinterest: API interna `PinResource` (`X-Pinterest-PWS-Handler: www/[username].js`). Pins de vídeo que só têm HLS (CMAF `.cmfv`/`.cmfa`) são baixados e juntados com ffmpeg.
+- `offscreen.html` / `offscreen.js`: documento oculto que baixa (pedaços de 10 MB no googlevideo), junta vídeo+áudio e converte para MP3 com **ffmpeg.wasm 0.12** (sem `classWorkerURL`, senão quebra).
+- `popup.html/css/js`: a janela da extensão. Abas Vídeo/Áudio, qualidades, lista de downloads, ⚙ Login do YouTube (cookies.txt, com aviso para usar conta secundária) e as faixas amarela ("YouTube mudou") e azul ("nova versão").
+- `atualizar.html/js`: página do botão **Atualizar agora**. Compara cada arquivo com o GitHub pelo hash do git, baixa só o que mudou e grava por cima com `chrome.downloads` (`conflictAction: "overwrite"`) em `Downloads\Baixador-extensao`. Por isso a extensão **tem que estar nessa pasta**.
+- `sandbox.html`, `sandbox.js`, `sandbox_shim.js`, `ejs/`: o desembaralhador do yt-dlp (yt-dlp-ejs 0.9.0), numa página isolada que pode usar `eval`.
+
+**App Android (`android/app/src/main/java/com/baixador/app/`)**
+- `Fila.kt`: fila de downloads com yt-dlp, opções, erros e dicas (`diagnostico`).
+- `Motor.kt`: inicia e atualiza o yt-dlp embutido (sozinho a cada 12 h).
+- `Atualizacao.kt`: lê o `atualizacao.json`, baixa o APK da página de Releases e abre o instalador (`FileProvider` + `REQUEST_INSTALL_PACKAGES`). Também tem o objeto `Quebra`, o aviso "o YouTube mudou algo", que já atualiza o yt-dlp na primeira falha.
+- `ShareActivity.kt`: o menu que aparece em "Compartilhar → Baixar vídeo".
+- `Tela.kt`: tela principal e faixas de aviso. `Midia.kt`: X e Pinterest sem vídeo (imagens). `Notificacoes.kt`, `DownloadService.kt`, `Salvar.kt` (salva em `Download/Baixador`), `Cookies.kt`.
+- Testes: `MidiaTest`, `QuebraTest` e `TelasTest` (capturas com Paparazzi).
+
+### Regras que não podem ser quebradas
+
+- **Chave de assinatura do APK:** `android/baixador.jks` + `android/keystore.properties`. **Nunca vão para o GitHub** (estão no `.gitignore` e o `publicar.bat` se recusa a enviá-las). Sem ela, versões novas não instalam por cima da atual. Hoje ela está só no PC, em `OneDrive\Documentos\baixador\android`; guarde uma cópia.
+- **`cookies.txt` nunca vai para o GitHub:** ele dá acesso à conta.
+- O repositório precisa continuar **público**: o app e a extensão leem o `atualizacao.json` e o APK sem login.
+- Na extensão, o login do YouTube é **só por cookies.txt** (de uma conta secundária). Não voltar a usar a conta logada do navegador.
+- Nada de tarefa agendada ou programa instalado no Windows para atualizar a extensão.
+- Scripts `.bat` precisam de fim de linha Windows (CRLF); o `.gitattributes` cuida disso.
+
+### Como publicar uma versão nova
+
+1. **Só a extensão:** suba o `version` em `extensao/manifest.json` e o `extensao.versao` (com as `novidades`) em `atualizacao.json`, e faça o push. Em até 1 hora a extensão mostra a notificação; o usuário clica em **Atualizar agora**.
+2. **O app:** suba `versionCode` e `versionName` em `android/app/build.gradle.kts`, compile assinado (`gradle assembleRelease`), crie a versão na página de Releases com o APK `Baixar-Videos-<versão>-arm64.apk` e atualize `apk.versionCode`, `apk.versao`, `apk.novidades` e `apk.arquivos` em `atualizacao.json`. Os APKs usam ABI split (arm64-v8a, armeabi-v7a, x86_64); o celular do dono é arm64.
+3. Para avisar um problema conhecido para todos, preencha `"aviso"` no `atualizacao.json`.
+
+### Onde estão as coisas no PC do dono
+
+- Projeto (cópia de trabalho): `%USERPROFILE%\OneDrive\Documentos\baixador`. **Atenção:** o atalho "Documentos" do Windows aponta para o OneDrive, e não para `%USERPROFILE%\Documents`.
+- Extensão carregada no Brave: `%USERPROFILE%\Downloads\Baixador-extensao` (precisa ser essa pasta, por causa do botão Atualizar).
+- Navegador: Brave no Windows. Ele bloqueia `showDirectoryPicker` por padrão, e foi por isso que o botão passou a usar `chrome.downloads`.
+
+### Quando o YouTube quebrar de novo
+
+1. Veja o que o yt-dlp mais novo mudou (clientes e versões em `yt_dlp/extractor/youtube/_base.py`, regras de player e PO token em `_video.py`) e copie a mesma ideia para `extratores.js`.
+2. Para ver o erro na extensão: `brave://extensions` → Baixador → **offscreen.html** (as linhas que começam com `[Baixador]`). O **service worker** só mostra a fila.
+3. Suba a versão da extensão e o `atualizacao.json`, e faça o push. O app normalmente se resolve sozinho com a atualização automática do yt-dlp.
+
 ## Problemas comuns
 
 | Erro | Solução |
