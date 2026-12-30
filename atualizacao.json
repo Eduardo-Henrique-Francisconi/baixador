@@ -1,8 +1,8 @@
 {
   "aviso": "",
   "extensao": {
-    "versao": "2.7.0",
-    "novidades": "O botão Atualizar grava os arquivos novos em Downloads\\Baixador-extensao, sem precisar ligar nada no Brave."
+    "versao": "2.7.1",
+    "novidades": "Versão de teste do botão Atualizar (nada muda no funcionamento)."
   },
   "apk": {
     "versionCode": 12,
