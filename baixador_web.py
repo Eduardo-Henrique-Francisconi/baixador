@@ -129,6 +129,171 @@ class LoggerYtdlp:
         log.error("%s %s", self.p, msg)
 
 
+# ------------------------------------------------------ X e Pinterest ------
+import math
+import urllib.request
+import html as _html
+
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+RE_TWEET = re.compile(r"(?:twitter|x|fxtwitter|vxtwitter|fixupx)\.com/([^/?#]+)/status(?:es)?/(\d+)", re.I)
+RE_PIN = re.compile(r"pinterest\.[a-z.]+/pin/(?:[^/?#]*--)?(\d+)", re.I)
+
+
+def site_de(url):
+    if RE_TWEET.search(url):
+        return "X"
+    if re.search(r"(pinterest\.[a-z.]+/pin/|pin\.it/)", url, re.I):
+        return "Pinterest"
+    return None
+
+
+def _abrir(url, timeout=20):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8"})
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def normalizar(url):
+    """Resolve links curtos pin.it e padroniza links do X/Pinterest antes do yt-dlp."""
+    u = url.strip()
+    if re.search(r"//pin\.it/", u, re.I):
+        try:
+            with _abrir(u) as r:
+                u = r.geturl()
+            log.debug("link curto do Pinterest resolvido: %s", u)
+        except Exception as e:  # noqa: BLE001
+            log.warning("não consegui abrir o link curto do Pinterest: %s", e)
+    m = RE_PIN.search(u)
+    if m:
+        return f"https://www.pinterest.com/pin/{m.group(1)}/"
+    m = RE_TWEET.search(u)
+    if m:
+        return f"https://x.com/{m.group(1)}/status/{m.group(2)}"
+    return u
+
+
+def sem_video(msg):
+    m = (msg or "").lower()
+    return any(t in m for t in ("no video", "no media found", "no formats", "unsupported url", "there's no video",
+                                "requested format is not available", "unable to extract", "no video formats"))
+
+
+def _js_base36(v):
+    """Number.prototype.toString(36) do JavaScript (algoritmo do V8), para positivos."""
+    dig = "0123456789abcdefghijklmnopqrstuvwxyz"
+    inteiro = math.floor(v)
+    frac = v - inteiro
+    delta = max(0.5 * math.ulp(v), 5e-324)
+    fd = []
+    if frac >= delta:
+        while True:
+            frac *= 36
+            delta *= 36
+            d = int(frac)
+            fd.append(dig[d])
+            frac -= d
+            if (frac > 0.5 or (frac == 0.5 and d & 1)) and frac + delta > 1:
+                while True:
+                    if not fd:
+                        inteiro += 1
+                        break
+                    x = dig.index(fd.pop())
+                    if x + 1 < 36:
+                        fd.append(dig[x + 1])
+                        break
+                break
+            if frac < delta:
+                break
+    ip = ""
+    i = inteiro
+    while i >= 1:
+        ip = dig[int(i % 36)] + ip
+        i = math.floor(i / 36)
+    return (ip or "0") + ("." + "".join(fd) if fd else "")
+
+
+def token_x(tweet_id):
+    return re.sub(r"(0+|\.)", "", _js_base36(int(tweet_id) / 1e15 * math.pi))
+
+
+def imagens_do_post(url):
+    """Devolve (titulo, [urls], {url: reserva}) das imagens de um post do X ou pin do Pinterest."""
+    if site_de(url) == "X":
+        m = RE_TWEET.search(url)
+        tid = m.group(2)
+        api = f"https://cdn.syndication.twimg.com/tweet-result?id={tid}&lang=pt&token={token_x(tid)}"
+        with _abrir(api) as r:
+            dados = json.loads(r.read().decode("utf-8", "replace"))
+        lista = []
+        for md in dados.get("mediaDetails") or []:
+            if md.get("type") == "photo" and md.get("media_url_https"):
+                lista.append(md["media_url_https"])
+        if not lista:
+            lista = [p["url"] for p in dados.get("photos") or [] if p.get("url")]
+        orig = []
+        for u in lista:
+            mm = re.match(r"^(https://pbs\.twimg\.com/media/[^.?]+)\.(\w+)", u)
+            orig.append(f"{mm.group(1)}?format={mm.group(2)}&name=orig" if mm else u)
+        autor = (dados.get("user") or {}).get("screen_name")
+        texto = re.sub(r"\s*https://t\.co/\S+", "", dados.get("text") or "").strip()[:80]
+        titulo = " - ".join(x for x in (f"@{autor}" if autor else None, texto) if x) or f"post {tid}"
+        log.info("X: %d imagem(ns) no post %s", len(orig), tid)
+        return titulo, list(dict.fromkeys(orig)), {}
+    if site_de(url) == "Pinterest":
+        with _abrir(url) as r:
+            pagina = r.read().decode("utf-8", "replace")
+        og = (re.search(r'<meta[^>]+property="og:image"[^>]+content="([^"]+)"', pagina)
+              or re.search(r'<meta[^>]+content="([^"]+)"[^>]+property="og:image"', pagina))
+        lista, reserva = [], {}
+        if og:
+            o = og.group(1)
+            orig = re.sub(r"/\d+x(\d+)?/", "/originals/", o)
+            lista.append(orig)
+            if orig != o:
+                reserva[orig] = o
+        else:
+            mm = re.search(r'"orig":\{[^}]*?"url":"(https:[^"]+)"', pagina)
+            if mm:
+                lista.append(mm.group(1).replace("\\/", "/"))
+        t = re.search(r'<meta[^>]+property="og:title"[^>]+content="([^"]*)"', pagina)
+        titulo = _html.unescape(t.group(1)) if t and t.group(1).strip() else "pin"
+        log.info("Pinterest: %d imagem(ns) %s", len(lista), lista[0] if lista else "")
+        return titulo, lista, reserva
+    return None, [], {}
+
+
+def baixar_imagens(titulo, urls, reserva, pasta, aviso=None):
+    base = re.sub(r'[\\/:*?"<>|\n\r\t]', " ", titulo or "imagem").strip()[:80] or "imagem"
+    pasta = Path(pasta).expanduser()
+    pasta.mkdir(parents=True, exist_ok=True)
+    salvos = []
+    for i, u in enumerate(urls):
+        if aviso:
+            aviso(i, len(urls))
+        try:
+            r = _abrir(u, 60)
+        except Exception:  # noqa: BLE001
+            if u not in reserva:
+                raise
+            log.debug("versão original indisponível, usando %s", reserva[u])
+            r = _abrir(reserva[u], 60)
+        with r:
+            tipo = r.headers.get("Content-Type", "")
+            ext = "png" if "png" in tipo else "webp" if "webp" in tipo else "gif" if "gif" in tipo else "jpg"
+            nome = f"{base} ({i + 1}).{ext}" if len(urls) > 1 else f"{base}.{ext}"
+            destino = pasta / nome
+            n = 1
+            while destino.exists():
+                destino = pasta / f"{Path(nome).stem} [{n}].{ext}"
+                n += 1
+            destino.write_bytes(r.read())
+            salvos.append(str(destino))
+            log.info("imagem salva: %s", destino)
+    if aviso:
+        aviso(len(urls), len(urls))
+    return salvos
+
+
 def _json_para_netscape(dados):
     """Converte cookies exportados em JSON (formato de extensões) para Netscape."""
     linhas = []
@@ -377,15 +542,37 @@ def executar(jid):
                 atualizar(jid, arquivo=fp)
 
     try:
+        url = normalizar(job["url"])
+        if url != job["url"]:
+            log.info("[%s] link ajustado: %s", jid, url)
         for tentativa in (0, 1):
             try:
                 opcoes = montar_opcoes(job["opcoes"], hook, pp_hook, logger, tentativa)
                 with yt_dlp.YoutubeDL(opcoes) as ydl:
-                    ydl.download([job["url"]])
+                    ydl.download([url])
                 break
             except yt_dlp.utils.DownloadError as e:
-                if (tentativa == 0 and not job["cancelar"]
-                        and "Requested format is not available" in str(logger.ultimo_erro or e)):
+                msg = str(logger.ultimo_erro or e)
+                if job["cancelar"]:
+                    raise
+                if site_de(url) and sem_video(msg):
+                    # post do X / Pinterest só com imagem
+                    log.info("[%s] o yt-dlp não achou vídeo; procurando imagens do post…", jid)
+                    try:
+                        titulo, imgs, reserva = imagens_do_post(url)
+                    except Exception as e2:  # noqa: BLE001
+                        log.warning("[%s] não deu para ler as imagens: %s", jid, e2)
+                        raise e
+                    if not imgs:
+                        raise
+                    logger.ultimo_erro = None
+                    atualizar(jid, titulo=titulo, status="baixando", imagem=True)
+                    salvos = baixar_imagens(titulo, imgs, reserva, job["opcoes"]["pasta"],
+                                            lambda i, n: atualizar(jid, pct=i * 100 / max(n, 1),
+                                                                   item=f"{min(i + 1, n)}/{n}" if n > 1 else None))
+                    atualizar(jid, arquivo=salvos[0] if salvos else None)
+                    break
+                if tentativa == 0 and "Requested format is not available" in msg:
                     log.warning("[%s] formato pedido indisponível; tentando de novo com qualquer formato", jid)
                     logger.ultimo_erro = None
                     continue
@@ -462,13 +649,35 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(corpo)
 
+    def _origem_extensao(self):
+        o = self.headers.get("Origin") or ""
+        return o if o.startswith(("chrome-extension://", "moz-extension://", "extension://")) else None
+
     def _origem_ok(self):
-        # bloqueia pedidos vindos de outros sites abertos no navegador
+        # bloqueia pedidos vindos de outros sites abertos no navegador;
+        # aceita a própria página e extensões instaladas no navegador (a do Baixador)
         origem = self.headers.get("Origin")
         host = self.headers.get("Host", "")
         if not host.startswith(("127.0.0.1:", "localhost:")):
             return False
-        return origem is None or origem in (f"http://{host}",)
+        return origem is None or origem == f"http://{host}" or self._origem_extensao() is not None
+
+    def end_headers(self):
+        ext = self._origem_extensao()
+        if ext:
+            self.send_header("Access-Control-Allow-Origin", ext)
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Vary", "Origin")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        if not self._origem_ok():
+            self.send_response(403)
+            self.end_headers()
+            return
+        self.send_response(204)
+        self.end_headers()
 
     def _corpo(self):
         n = int(self.headers.get("Content-Length") or 0)
@@ -728,13 +937,13 @@ PAGINA = r"""<!DOCTYPE html>
 <div class="wrap">
   <header>
     <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#1a0d05" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m6 11 6 6 6-6"/><path d="M5 20h14"/></svg></div>
-    <div><h1>Baixador</h1><div class="sub">Cole os links, escolha o formato e baixe tudo de uma vez.</div></div>
+    <div><h1>Baixador</h1><div class="sub">YouTube, X e Pinterest: cole os links e baixe tudo de uma vez.</div></div>
     <div class="pills"><div class="pill" id="jspill"><span class="dot"></span><span>verificando…</span></div><div class="pill" id="ffpill"><span class="dot"></span><span>verificando…</span></div></div>
   </header>
 
   <section class="card">
     <label class="t" for="links"><span>Links (um por linha)</span><span id="nlinks">0 links</span></label>
-    <textarea id="links" spellcheck="false" placeholder="https://www.youtube.com/watch?v=...&#10;https://youtu.be/...&#10;https://www.youtube.com/playlist?list=..."></textarea>
+    <textarea id="links" spellcheck="false" placeholder="https://www.youtube.com/watch?v=...&#10;https://x.com/usuario/status/...&#10;https://pin.it/..."></textarea>
 
     <div class="row">
       <div class="field"><span>Formato</span>
@@ -976,7 +1185,7 @@ function renderItem(el, j){
   el.className = "item " + j.status;
   const t = j.thumb || ytThumb(j.url);
   if(t && t!==r.thumbUrl){ r.thumbUrl=t; r.thumb.style.backgroundImage = `url("${t.replace(/"/g,"%22")}")`; }
-  r.mode.textContent = j.modo==="audio" ? "MP3" : "MP4";
+  r.mode.textContent = j.imagem ? "IMG" : (j.modo==="audio" ? "MP3" : "MP4");
   const semTitulo = {fila:"Aguardando na fila", erro:"Não foi possível obter o vídeo", cancelado:"Cancelado"}[j.status] || "Obtendo informações…";
   r.title.textContent = j.titulo || semTitulo;
   r.title.style.color = j.titulo ? "" : "var(--muted)";

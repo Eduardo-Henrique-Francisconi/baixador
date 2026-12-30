@@ -5,6 +5,11 @@ downloads/
 *.part
 *.ytdl
 .venv/
-criar_repo.bat
 cookies.txt
+criar_repo.bat
 atualizar_repo.bat
+# arquivos das versões (vão para a página de Releases, não para o código)
+release/
+*.apk
+*.zip
+atualizador.log

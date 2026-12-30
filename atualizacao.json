@@ -1,0 +1,15 @@
+{
+  "aviso": "",
+  "extensao": {
+    "versao": "2.5.0",
+    "novidades": "Baixa vídeos do Pinterest que antes saíam só como imagem, avisa quando o YouTube muda algo e se atualiza sozinha pelo GitHub."
+  },
+  "apk": {
+    "versionCode": 11,
+    "versao": "1.7.0",
+    "novidades": "Avisa quando o YouTube muda algo (e já atualiza o yt-dlp sozinho) e se atualiza pelo GitHub.",
+    "arquivos": {
+      "arm64-v8a": "https://github.com/Eduardo-Henrique-Francisconi/baixador/releases/download/v1.7.0/Baixar-Videos-1.7.0-arm64.apk"
+    }
+  }
+}

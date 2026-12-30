@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="utf-8"><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <header>
+    <img src="icones/icone48.png" class="logo" alt="">
+    <div class="tit"><b>Baixador</b><span>YouTube · X · Pinterest</span></div>
+    <button id="abrirLogin" class="engr" title="Login do YouTube">⚙</button>
+  </header>
+
+  <section id="quebrado" class="faixa quebra" hidden>
+    <b>⚠ O download do YouTube parou de funcionar</b>
+    <p>O YouTube mudou algo do lado dele (não é problema no seu computador nem no vídeo). A extensão procura a correção no GitHub e se atualiza sozinha; tente de novo mais tarde.</p>
+    <small id="quebradoDesde"></small>
+  </section>
+  <section id="novaVersao" class="faixa nova" hidden>
+    <b id="novaTit">Nova versão disponível</b>
+    <p id="novaTxt"></p>
+  </section>
+  <section id="avisoRemoto" class="faixa quebra" hidden><p id="avisoRemotoTxt"></p></section>
+
+  <section id="login" class="card" hidden>
+    <div class="lt"><b>⚙ Login do YouTube</b><span class="sp"></span><button id="fecharLogin" class="link">fechar</button></div>
+    <p class="lsub">Para baixar vídeos com restrição de idade, a extensão precisa de uma conta logada maior de 18 anos.</p>
+    <div class="aviso">⚠ <b>Use uma conta secundária.</b> O YouTube não permite baixar vídeos e, mesmo sendo raro, pode bloquear a conta usada. Crie uma conta só para isso (maior de 18 anos) e exporte o cookies.txt dela.</div>
+    <div class="lstatus" id="lstatus">Nenhum cookies.txt carregado</div>
+    <div class="lbotoes">
+      <button id="carregarCookies" class="btn mini">Carregar cookies.txt</button>
+      <button id="removerCookies" class="btn mini" hidden>Remover</button>
+      <button id="ajudaCookies" class="link">Como exportar?</button>
+    </div>
+    <input type="file" id="arqCookies" accept=".txt,.json,text/plain,application/json" hidden>
+    <ol class="ajuda" id="passos" hidden>
+      <li>Instale a extensão <b>Get cookies.txt LOCALLY</b>.</li>
+      <li>Abra o <b>youtube.com</b> logado na sua <b>conta secundária 18+</b> (de preferência numa janela anônima ou outro perfil).</li>
+      <li>Clique nela e em <b>Export</b>: ela salva um <code>cookies.txt</code>.</li>
+      <li>Aqui, clique em <b>Carregar cookies.txt</b>. O mesmo arquivo do app e do PC serve.</li>
+      <li>Não compartilhe esse arquivo: ele dá acesso à sua conta.</li>
+    </ol>
+  </section>
+
+  <section id="nada" class="card vazio-pag" hidden>
+    <b>Abra um vídeo para baixar</b>
+    <p>Funciona em vídeos do <b>YouTube</b>, posts do <b>X</b> e pins do <b>Pinterest</b>. Abra a página e clique no Baixador de novo.</p>
+  </section>
+
+  <section id="carregando" class="card" hidden>
+    <div class="carr"><i class="spin"></i> <span id="etapa">Lendo o vídeo…</span></div>
+  </section>
+
+  <section id="falhou" class="card aviso" hidden>
+    <b>Não deu para ler essa página</b>
+    <p id="falhouMsg"></p>
+    <div class="lbotoes">
+      <button id="irLogin" class="btn" hidden>⚙ Configurar login</button>
+      <button id="tentarDeNovo" class="btn">Tentar de novo</button>
+    </div>
+  </section>
+
+  <section id="info" class="card" hidden>
+    <div class="cab">
+      <div class="thumb"><img id="thumb" alt=""><span id="dur"></span></div>
+      <div class="meta">
+        <span class="site" id="site"></span>
+        <div class="ptit" id="titulo"></div>
+        <div class="autor" id="autor"></div>
+      </div>
+    </div>
+
+    <div id="blocoYt">
+      <div class="seg" id="abas">
+        <button data-v="video" class="on">🎬 Vídeo</button>
+        <button data-v="audio">🎵 Áudio</button>
+      </div>
+      <div id="opcoes" class="opcoes"></div>
+    </div>
+
+    <div id="blocoMidias" hidden>
+      <div class="dica-m">Toque para escolher o que baixar:</div>
+      <div id="midias" class="grade"></div>
+    </div>
+
+    <button id="baixar" class="btn pri">⬇ Baixar</button>
+    <div class="nota">O arquivo aparece nos downloads do navegador.</div>
+  </section>
+
+  <section class="secao-fila">
+    <div class="fhead"><b>Downloads</b><span class="sp"></span><button id="limpar" class="link" hidden>Limpar</button></div>
+    <div id="lista"><div class="vazio">Nenhum download ainda.</div></div>
+  </section>
+
+  <script src="extratores.js"></script>
+  <script src="cookies.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

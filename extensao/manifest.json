@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "Baixador",
+  "short_name": "Baixador",
+  "version": "2.5.0",
+  "description": "Baixe vídeos, músicas e imagens do YouTube, X e Pinterest direto pelo navegador. Escolha a qualidade, MP3 ou MP4.",
+  "icons": {
+    "16": "icones/icone16.png",
+    "32": "icones/icone32.png",
+    "48": "icones/icone48.png",
+    "128": "icones/icone128.png"
+  },
+  "action": {
+    "default_title": "Baixador",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icones/icone16.png",
+      "32": "icones/icone32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "downloads",
+    "offscreen",
+    "storage",
+    "contextMenus",
+    "notifications",
+    "declarativeNetRequest",
+    "activeTab",
+    "alarms"
+  ],
+  "host_permissions": [
+    "*://*.youtube.com/*",
+    "*://*.googlevideo.com/*",
+    "*://i.ytimg.com/*",
+    "*://x.com/*",
+    "*://twitter.com/*",
+    "*://cdn.syndication.twimg.com/*",
+    "*://*.twimg.com/*",
+    "*://*.pinterest.com/*",
+    "*://pin.it/*",
+    "*://*.pinimg.com/*",
+    "*://api.fxtwitter.com/*",
+    "*://pinterest.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+    "sandbox": "sandbox allow-scripts; script-src 'self' 'unsafe-eval'; object-src 'self'"
+  },
+  "minimum_chrome_version": "116",
+  "sandbox": {
+    "pages": [
+      "sandbox.html"
+    ]
+  }
+}
