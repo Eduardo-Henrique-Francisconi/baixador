@@ -45,4 +45,6 @@ O YouTube muda com frequência a forma de entregar os vídeos. Se aparecer um er
 
 Quando há versão nova no GitHub, a extensão mostra uma **notificação** e uma faixa azul no popup com o botão **Atualizar agora** (também em ⚙ → **Procurar atualização**). Na primeira vez, escolha a pasta `extensao` e clique em **Editar arquivos** quando o navegador perguntar. Depois disso, o botão baixa só os arquivos que mudaram e a extensão se recarrega sozinha. Nada é instalado no Windows.
 
+No **Brave**, essa edição de pastas vem desligada: abra `brave://flags/#file-system-access-api`, mude **File System Access API** para **Enabled** e clique em **Relaunch** (só uma vez). No Chrome e no Edge ela já vem ligada.
+
 Se aparecer a faixa amarela **"O download do YouTube parou de funcionar"**, o YouTube mudou algo do lado dele: espere a correção chegar pela atualização automática.

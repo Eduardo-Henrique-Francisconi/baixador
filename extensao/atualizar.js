@@ -105,9 +105,17 @@ async function iniciar() {
     $("#remota").textContent = "não consegui consultar o GitHub";
   }
   $("#atualizar").disabled = false;
+  if (typeof window.showDirectoryPicker !== "function" && !pasta) {
+    $("#progressoCard").hidden = false;
+    status(SEM_API, "erro");
+  }
 }
 
+const SEM_API = "O Brave vem com a edição de pastas desligada. Para ligar (só uma vez): abra brave://flags/#file-system-access-api, " +
+  "mude \"File System Access API\" para Enabled, clique em Relaunch e volte aqui.";
+
 async function escolherPasta() {
+  if (typeof window.showDirectoryPicker !== "function") throw new Error(SEM_API);
   const h = await window.showDirectoryPicker({ id: "baixador-extensao", mode: "readwrite" });
   const certa = await pastaDaExtensao(h);
   if (!certa) throw new Error(`a pasta "${h.name}" não é a do Baixador. Escolha a pasta "extensao" que você carregou em brave://extensions.`);
