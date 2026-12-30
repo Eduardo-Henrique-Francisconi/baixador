@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Baixador",
   "short_name": "Baixador",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "description": "Baixe vídeos, músicas e imagens do YouTube, X e Pinterest direto pelo navegador. Escolha a qualidade, MP3 ou MP4.",
   "icons": {
     "16": "icones/icone16.png",
@@ -43,7 +43,9 @@
     "*://pin.it/*",
     "*://*.pinimg.com/*",
     "*://api.fxtwitter.com/*",
-    "*://pinterest.com/*"
+    "*://pinterest.com/*",
+    "https://raw.githubusercontent.com/*",
+    "https://api.github.com/*"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",

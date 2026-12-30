@@ -108,7 +108,13 @@ chrome.runtime.onMessage.addListener((msg, _rem, responder) => {
   if (msg?.alvo !== "sw") return;
   (async () => {
     switch (msg.tipo) {
-      case "analisar": {
+      case "verificarAtualizacao":
+        verificarAtualizacao().catch(() => {}).finally(() => responder({ ok: true }));
+        break;
+      case "abrirAtualizacao":
+        abrirAtualizacao(); responder({ ok: true });
+        break;
+            case "analisar": {
         analisando++;
         let r;
         try { r = await paraOffscreen({ tipo: "analisar", url: msg.url }); }
@@ -235,9 +241,9 @@ async function anotarYoutube(ok, erro) {
 }
 
 // ------------------------------------------------- atualização automática --
-// A extensão fica na pasta do repositório (Documentos\baixador\extensao). O atualizador do Windows
-// (instalar_atualizador.bat) faz "git pull" de hora em hora; aqui a extensão percebe que os arquivos
-// no disco ficaram mais novos e se recarrega sozinha. Também consulta o GitHub para avisar no popup.
+// De hora em hora a extensão consulta o atualizacao.json do GitHub. Se houver versão nova, mostra uma
+// notificação e a faixa azul no popup; o botão "Atualizar" abre a página atualizar.html, que baixa os
+// arquivos novos para a pasta da extensão e a recarrega (nada é instalado no Windows).
 const URL_ATUALIZACAO = "https://raw.githubusercontent.com/Eduardo-Henrique-Francisconi/baixador/main/atualizacao.json";
 const maior = (a, b) => {
   const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number);
@@ -261,10 +267,35 @@ async function verificarAtualizacao() {
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
     const versao = j.extensao?.versao;
-    await chrome.storage.local.set({ remoto: { versao, novidades: j.extensao?.novidades || "", aviso: j.aviso || "", checado: Date.now(),
-                                               nova: !!versao && maior(versao, atual) } });
+    const nova = !!versao && maior(versao, atual);
+    await chrome.storage.local.set({ remoto: { versao, novidades: j.extensao?.novidades || "", aviso: j.aviso || "", checado: Date.now(), nova } });
+    // notificação, uma vez por versão
+    const { notificadaVersao } = await chrome.storage.local.get("notificadaVersao");
+    if (nova && notificadaVersao !== versao) {
+      await chrome.storage.local.set({ notificadaVersao: versao });
+      chrome.notifications.create("atualizacao", {
+        type: "basic", iconUrl: "icones/icone128.png", priority: 2, requireInteraction: true,
+        title: `Baixador: nova versão ${versao} disponível`,
+        message: (j.extensao?.novidades || "Correções e melhorias.") + ` (você tem a ${atual})`,
+        buttons: [{ title: "Atualizar agora" }],
+      });
+    }
   } catch (e) { log("não consegui consultar o GitHub:", e.message); }
 }
+function abrirAtualizacao() { chrome.tabs.create({ url: chrome.runtime.getURL("atualizar.html") }); }
+chrome.notifications.onClicked.addListener(id => { if (id === "atualizacao") { chrome.notifications.clear(id); abrirAtualizacao(); } });
+chrome.notifications.onButtonClicked.addListener(id => { if (id === "atualizacao") { chrome.notifications.clear(id); abrirAtualizacao(); } });
+// avisa depois de uma atualização feita pelo botão
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  if (reason !== "update") return;
+  const { atualizadoPara } = await chrome.storage.local.get("atualizadoPara");
+  if (atualizadoPara && Date.now() - atualizadoPara.quando < 10 * 60_000) {
+    notificar("Baixador atualizado", `Agora você está na versão ${chrome.runtime.getManifest().version}.`);
+    await chrome.storage.local.remove("atualizadoPara");
+  }
+  await chrome.storage.local.remove("notificadaVersao");
+  verificarAtualizacao().catch(() => {});
+});
 chrome.alarms.create("atualizacao", { periodInMinutes: 60, delayInMinutes: 1 });
 chrome.alarms.onAlarm.addListener(a => { if (a.name === "atualizacao") verificarAtualizacao(); });
 chrome.runtime.onStartup.addListener(() => verificarAtualizacao());

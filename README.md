@@ -136,7 +136,7 @@ Para vídeos com restrição de idade, carregue o `cookies.txt` de uma **conta s
 O app e a extensão procuram versões novas neste repositório (arquivo [`atualizacao.json`](atualizacao.json)):
 
 - **App Android:** ao abrir (no máximo a cada 6 horas) ele consulta o GitHub. Se houver versão nova, mostra uma faixa azul e uma notificação; toque em **Baixar e instalar** e confirme na tela do Android. Nenhum app pode se instalar sem essa confirmação. O yt-dlp de dentro do app também se atualiza sozinho a cada 12 horas.
-- **Extensão:** extensões carregadas "sem compactação" não se atualizam pela loja, então quem atualiza é uma tarefa do Windows. Com a extensão carregada da pasta `extensao` deste repositório (clonado com `git clone`), rode **uma vez** o `instalar_atualizador.bat`. Ele cria a tarefa "Baixador - atualizar", que faz `git pull` de hora em hora sem abrir janela. A extensão percebe os arquivos novos e se recarrega sozinha (esperando os downloads em andamento terminarem). Para atualizar na hora, rode `atualizar_extensao.bat`.
+- **Extensão:** de hora em hora (e sempre que você abre o popup) ela consulta o GitHub. Se houver versão nova, aparece uma **notificação** e uma faixa azul no popup com o botão **Atualizar agora**. O botão abre a página de atualização: na primeira vez você escolhe a pasta `extensao` (a mesma carregada em `brave://extensions`) e permite que a extensão edite essa pasta. A partir daí ela baixa do GitHub só os arquivos que mudaram, confere cada um e se recarrega sozinha. Nada é instalado no Windows. Também dá para abrir a página por ⚙ → **Procurar atualização**.
 
 ### Aviso "o YouTube mudou algo"
 
@@ -148,7 +148,7 @@ Para avisar todo mundo de um problema conhecido, preencha o campo `"aviso"` do `
 
 ### Publicar uma versão nova
 
-1. Mude as versões no `android/app/build.gradle.kts` (`versionCode` e `versionName`), no `extensao/manifest.json` e no `atualizacao.json`.
+1. Mude as versões no `android/app/build.gradle.kts` (`versionCode` e `versionName`), no `extensao/manifest.json` e no `atualizacao.json`. A extensão se atualiza assim que o `atualizacao.json` com a versão nova chega ao GitHub; o app precisa também do APK na página de Releases.
 2. Compile o APK assinado e coloque na pasta `release/` (fora do git) o APK com o nome que está no `atualizacao.json`, o zip da extensão e um `NOTAS.md` com as novidades.
 3. Rode `publicar.bat`: ele faz o commit, o push e cria a versão na página de Releases. Ele se recusa a enviar a chave de assinatura ou um `cookies.txt`.
 

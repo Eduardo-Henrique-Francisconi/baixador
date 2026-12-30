@@ -1,0 +1,31 @@
+:root{
+  --bg:#0e0f12; --panel:#16181d; --line:#272a32; --text:#ecebe7; --muted:#8d909a;
+  --accent:#ff8a3d; --ok:#4fd18b; --err:#ff5f6d; --info:#7cc4ff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+main{max-width:560px;margin:40px auto;padding:0 20px}
+header{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+.logo{width:48px;height:48px;border-radius:12px}
+h1{font-size:22px;margin:0}
+.sub{margin:2px 0 0;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.linha{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
+.linha span{color:var(--muted)}
+.linha b{text-align:right;word-break:break-all}
+.novidades{margin:8px 0 0;color:#cfe8ff}
+.dica{margin:8px 0 0;color:var(--muted);font-size:13px}
+code{background:#0f1115;padding:1px 5px;border-radius:5px}
+.botoes{display:flex;gap:10px;margin:4px 0 14px}
+.btn{border:1px solid var(--line);background:#1c1f25;color:var(--text);padding:11px 16px;border-radius:11px;
+  font:inherit;font-weight:600;cursor:pointer}
+.btn:hover:not(:disabled){border-color:#3a3e48}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.principal{flex:1;background:linear-gradient(135deg,#ff8a3d,#e8622a);border:0;color:#1a0d05}
+.barra{height:6px;background:#0f1115;border-radius:4px;overflow:hidden}
+.barra i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.status{margin:10px 0 4px}
+.status.ok{color:var(--ok)}
+.status.erro{color:var(--err)}
+.lista{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:12.5px;max-height:220px;overflow:auto}

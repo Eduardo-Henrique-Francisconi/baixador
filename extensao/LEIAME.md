@@ -43,6 +43,6 @@ O YouTube muda com frequência a forma de entregar os vídeos. Se aparecer um er
 
 ## Atualização automática
 
-A extensão se atualiza sozinha quando está carregada da pasta `extensao` do repositório clonado (`git clone`) e o `instalar_atualizador.bat` foi rodado uma vez: a tarefa do Windows baixa a versão nova do GitHub de hora em hora e a extensão se recarrega sozinha. Quando há versão nova no GitHub, o popup mostra uma faixa azul. Para atualizar na hora, rode o `atualizar_extensao.bat`.
+Quando há versão nova no GitHub, a extensão mostra uma **notificação** e uma faixa azul no popup com o botão **Atualizar agora** (também em ⚙ → **Procurar atualização**). Na primeira vez, escolha a pasta `extensao` e clique em **Editar arquivos** quando o navegador perguntar. Depois disso, o botão baixa só os arquivos que mudaram e a extensão se recarrega sozinha. Nada é instalado no Windows.
 
 Se aparecer a faixa amarela **"O download do YouTube parou de funcionar"**, o YouTube mudou algo do lado dele: espere a correção chegar pela atualização automática.

@@ -1,8 +1,8 @@
 {
   "aviso": "",
   "extensao": {
-    "versao": "2.5.1",
-    "novidades": "Versão de teste da atualização automática (sem mudanças de funcionamento)."
+    "versao": "2.6.0",
+    "novidades": "Botão \"Atualizar agora\" e notificação de versão nova, sem instalar nada no Windows."
   },
   "apk": {
     "versionCode": 12,

@@ -211,11 +211,16 @@ async function mostrarAvisos() {
   $("#novaVersao").hidden = !nova;
   if (nova) {
     $("#novaTit").textContent = `Nova versão ${remoto.versao} disponível (você tem a ${atual})`;
-    $("#novaTxt").textContent = (remoto.novidades ? remoto.novidades + " " : "") +
-      "Com o atualizador automático instalado, ela entra sozinha em até 1 hora. Sem ele, rode o atualizar_extensao.bat da pasta do Baixador.";
+    $("#novaTxt").textContent = remoto.novidades || "Correções e melhorias.";
   }
   $("#avisoRemoto").hidden = !remoto?.aviso;
   if (remoto?.aviso) $("#avisoRemotoTxt").textContent = remoto.aviso;
 }
 mostrarAvisos();
 chrome.storage.onChanged.addListener((m, area) => { if (area === "local" && (m.ytQuebrado || m.remoto)) mostrarAvisos(); });
+
+$("#versaoAtual").textContent = "Versão " + chrome.runtime.getManifest().version;
+$("#atualizarAgora").onclick = () => chrome.runtime.sendMessage({ alvo: "sw", tipo: "abrirAtualizacao" });
+$("#procurarAtualizacao").onclick = () => chrome.runtime.sendMessage({ alvo: "sw", tipo: "abrirAtualizacao" });
+// ao abrir o popup, confere o GitHub (a faixa azul aparece sozinha se houver versão nova)
+chrome.runtime.sendMessage({ alvo: "sw", tipo: "verificarAtualizacao" }).catch(() => {});
