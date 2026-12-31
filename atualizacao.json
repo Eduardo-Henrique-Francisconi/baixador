@@ -5,11 +5,11 @@
     "novidades": "Posts do X marcados como sensíveis agora baixam (via vxtwitter quando o fxtwitter recusa)."
   },
   "apk": {
-    "versionCode": 14,
-    "versao": "1.9.0",
-    "novidades": "Opção \"Juntar num arquivo .zip\" para posts com várias imagens.",
+    "versionCode": 15,
+    "versao": "1.9.1",
+    "novidades": "Imagens de posts do X marcados como sensíveis agora baixam.",
     "arquivos": {
-      "arm64-v8a": "https://github.com/Eduardo-Henrique-Francisconi/baixador/releases/download/v1.9.0/Baixar-Videos-1.9.0-arm64.apk"
+      "arm64-v8a": "https://github.com/Eduardo-Henrique-Francisconi/baixador/releases/download/v1.9.1/Baixar-Videos-1.9.1-arm64.apk"
     }
   }
 }
