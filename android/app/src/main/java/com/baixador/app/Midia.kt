@@ -96,8 +96,35 @@ object Midia {
         return intDig.reverse().toString() + if (fracDig.isNotEmpty()) ".$fracDig" else ""
     }
 
+    /** X: todas as imagens do post (até 4, ou mais em posts longos) pela API pública do fxtwitter. */
     private fun imagensX(url: String): Post {
         val id = RE_TWEET.find(url)?.groupValues?.get(1) ?: return Post(null, emptyList())
+        return runCatching { imagensXFx(id) }
+            .onFailure { Registro.w("X via fxtwitter falhou (${it.message}); tentando o endpoint do X") }
+            .getOrNull()?.takeIf { it.imagens.isNotEmpty() }
+            ?: imagensXSyndication(id)
+    }
+
+    private fun imagensXFx(id: String): Post = lerFxtwitter(baixarTexto("https://api.fxtwitter.com/status/$id"), id)
+        .also { Registro.i("X (fxtwitter): ${it.imagens.size} imagem(ns) no post $id") }
+
+    /** Lê a resposta do fxtwitter (separado para os testes). */
+    internal fun lerFxtwitter(json: String, id: String): Post {
+        val t = JSONObject(json).optJSONObject("tweet") ?: error("post não encontrado")
+        val lista = mutableListOf<String>()
+        t.optJSONObject("media")?.optJSONArray("all")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val m = arr.getJSONObject(i)
+                if (m.optString("type") == "photo") m.optString("url").takeIf { it.isNotBlank() }?.let { lista += original(it) }
+            }
+        }
+        val autor = t.optJSONObject("author")?.optString("screen_name")?.ifBlank { null }
+        val texto = t.optString("text").replace(Regex("""\s*https://t\.co/\S+"""), "").trim()
+        val titulo = listOfNotNull(autor?.let { "@$it" }, texto.take(80).ifBlank { null }).joinToString(" - ").ifBlank { "post $id" }
+        return Post(titulo, lista.distinct())
+    }
+
+    private fun imagensXSyndication(id: String): Post {
         val api = "https://cdn.syndication.twimg.com/tweet-result?id=$id&lang=pt&token=${tokenX(id)}"
         val json = JSONObject(baixarTexto(api))
         val lista = mutableListOf<String>()
@@ -125,7 +152,51 @@ object Midia {
 
     // --- Pinterest -----------------------------------------------------------------------------
 
+    /** Pinterest: API interna do site (PinResource); a página só é lida se a API falhar. */
     private fun imagensPinterest(url: String): Post {
+        val id = RE_PIN.find(url)?.groupValues?.get(1)
+        if (id != null) runCatching { imagensPinterestApi(id) }
+            .onFailure { Registro.w("Pinterest (API) falhou: ${it.message}; tentando pela página") }
+            .getOrNull()?.takeIf { it.imagens.isNotEmpty() }?.let { return it }
+        return imagensPinterestPagina(url)
+    }
+
+    private fun imagensPinterestApi(id: String): Post {
+        val dados = java.net.URLEncoder.encode("""{"options":{"field_set_key":"unauth_react_main_pin","id":"$id"}}""", "UTF-8")
+        val c = abrir("https://www.pinterest.com/resource/PinResource/get/?data=$dados").apply {
+            setRequestProperty("X-Pinterest-PWS-Handler", "www/[username].js")
+            setRequestProperty("Accept", "application/json")
+        }
+        val txt = try {
+            if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
+            c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+        return lerPinResource(txt, id).also { Registro.i("Pinterest (API): ${it.imagens.size} imagem(ns)") }
+    }
+
+    /** Lê a resposta do PinResource do Pinterest (separado para os testes). */
+    internal fun lerPinResource(txt: String, id: String): Post {
+        val d = JSONObject(txt).optJSONObject("resource_response")?.optJSONObject("data") ?: error("sem dados do pin")
+        val lista = mutableListOf<String>()
+        val alternativas = mutableMapOf<String, String>()
+        fun addImagem(imgs: JSONObject?) {
+            imgs ?: return
+            val orig = imgs.optJSONObject("orig")?.optString("url")?.ifBlank { null } ?: imgs.optJSONObject("originals")?.optString("url")?.ifBlank { null }
+            val reserva = imgs.optJSONObject("736x")?.optString("url")?.ifBlank { null } ?: imgs.optJSONObject("750x")?.optString("url")?.ifBlank { null }
+            val u = orig ?: reserva ?: return
+            lista += u
+            if (orig != null && reserva != null) alternativas[orig] = reserva
+        }
+        // carrossel (várias imagens no mesmo pin)
+        d.optJSONObject("carousel_data")?.optJSONArray("carousel_slots")?.let { arr ->
+            for (i in 0 until arr.length()) addImagem(arr.getJSONObject(i).optJSONObject("images"))
+        }
+        if (lista.isEmpty()) addImagem(d.optJSONObject("images"))
+        val titulo = listOf("title", "grid_title", "seo_title").map { d.optString(it).trim() }.firstOrNull { it.isNotBlank() && it != "null" } ?: "pin $id"
+        return Post(titulo, lista.distinct(), alternativas)
+    }
+
+    private fun imagensPinterestPagina(url: String): Post {
         val html = baixarTexto(url)
         // a imagem principal do pin é a do og:image (o JSON da página também traz pins sugeridos)
         val og = Regex("""<meta[^>]+property="og:image"[^>]+content="([^"]+)"""").find(html)?.groupValues?.get(1)

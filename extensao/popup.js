@@ -67,7 +67,10 @@ function desenharMidias() {
     d.onclick = () => { midiasMarcadas.has(i) ? midiasMarcadas.delete(i) : midiasMarcadas.add(i); desenharMidias(); };
     g.append(d);
   });
-  const n = midiasMarcadas.size;
+  const n = midiasMarcadas.size, total = info.midias.length;
+  $("#midiasTxt").textContent = total > 1 ? `${total} mídias neste post · ${n} marcada${n === 1 ? "" : "s"}` : "Toque para escolher o que baixar:";
+  $("#marcarTodas").hidden = total < 2;
+  $("#marcarTodas").textContent = n === total ? "Desmarcar todas" : "Marcar todas";
   $("#baixar").disabled = n === 0;
   $("#baixar").textContent = n === 0 ? "Escolha pelo menos uma" : n === 1 ? "⬇ Baixar" : `⬇ Baixar ${n} arquivos`;
 }
@@ -224,3 +227,8 @@ $("#atualizarAgora").onclick = () => chrome.runtime.sendMessage({ alvo: "sw", ti
 $("#procurarAtualizacao").onclick = () => chrome.runtime.sendMessage({ alvo: "sw", tipo: "abrirAtualizacao" });
 // ao abrir o popup, confere o GitHub (a faixa azul aparece sozinha se houver versão nova)
 chrome.runtime.sendMessage({ alvo: "sw", tipo: "verificarAtualizacao" }).catch(() => {});
+
+$("#marcarTodas").onclick = () => {
+  midiasMarcadas = midiasMarcadas.size === info.midias.length ? new Set() : new Set(info.midias.map((_, i) => i));
+  desenharMidias();
+};
