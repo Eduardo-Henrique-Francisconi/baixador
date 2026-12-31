@@ -247,9 +247,26 @@ object Midia {
         } finally { c.disconnect() }
     }
 
+    fun nomeBase(post: Post) = (post.titulo ?: "imagem").replace(Regex("""[\\/:*?"<>|\n\r\t]"""), " ").trim().take(80).ifBlank { "imagem" }
+
+    /** Junta [arquivos] em [destino] (.zip) e apaga os originais, para só o .zip ser salvo. */
+    fun zipar(arquivos: List<File>, destino: File): File {
+        java.util.zip.ZipOutputStream(destino.outputStream().buffered()).use { zip ->
+            // imagens já são comprimidas: guardar sem recomprimir é mais rápido e quase do mesmo tamanho
+            zip.setLevel(java.util.zip.Deflater.NO_COMPRESSION)
+            for (f in arquivos) {
+                zip.putNextEntry(java.util.zip.ZipEntry(f.name).apply { time = f.lastModified() })
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+        arquivos.forEach { it.delete() }
+        return destino
+    }
+
     /** Baixa as imagens para [pasta]; devolve os arquivos salvos. */
     fun baixar(post: Post, pasta: File, progresso: (Int, Int) -> Unit): List<File> {
-        val base = (post.titulo ?: "imagem").replace(Regex("""[\\/:*?"<>|\n\r\t]"""), " ").trim().take(80).ifBlank { "imagem" }
+        val base = nomeBase(post)
         return post.imagens.mapIndexed { i, u ->
             progresso(i, post.imagens.size)
             var c = abrir(u)

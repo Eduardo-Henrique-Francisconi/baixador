@@ -71,8 +71,10 @@ function desenharMidias() {
   $("#midiasTxt").textContent = total > 1 ? `${total} mídias neste post · ${n} marcada${n === 1 ? "" : "s"}` : "Toque para escolher o que baixar:";
   $("#marcarTodas").hidden = total < 2;
   $("#marcarTodas").textContent = n === total ? "Desmarcar todas" : "Marcar todas";
+  $("#zipLinha").hidden = n < 2;
+  const zip = n > 1 && $("#zipMidias").checked;
   $("#baixar").disabled = n === 0;
-  $("#baixar").textContent = n === 0 ? "Escolha pelo menos uma" : n === 1 ? "⬇ Baixar" : `⬇ Baixar ${n} arquivos`;
+  $("#baixar").textContent = n === 0 ? "Escolha pelo menos uma" : n === 1 ? "⬇ Baixar" : zip ? `⬇ Baixar ${n} arquivos em .zip` : `⬇ Baixar ${n} arquivos`;
 }
 
 async function analisar() {
@@ -118,7 +120,8 @@ $("#limpar").onclick = () => chrome.runtime.sendMessage({ alvo: "sw", tipo: "lim
 
 $("#baixar").onclick = async () => {
   let escolha;
-  if (info.site !== "YouTube") escolha = { tipo: "midia", indices: [...midiasMarcadas].sort((a, b) => a - b) };
+  if (info.site !== "YouTube") escolha = { tipo: "midia", indices: [...midiasMarcadas].sort((a, b) => a - b),
+                                           zip: midiasMarcadas.size > 1 && $("#zipMidias").checked };
   else if (aba === "video") escolha = { tipo: "video", altura: escolhaVideo };
   else escolha = { tipo: "audio", formato: escolhaAudio.formato, kbps: escolhaAudio.kbps };
   $("#baixar").disabled = true;
@@ -232,3 +235,7 @@ $("#marcarTodas").onclick = () => {
   midiasMarcadas = midiasMarcadas.size === info.midias.length ? new Set() : new Set(info.midias.map((_, i) => i));
   desenharMidias();
 };
+
+// preferência do .zip (lembrada entre aberturas)
+chrome.storage.local.get("zipMidias").then(({ zipMidias }) => { $("#zipMidias").checked = !!zipMidias; if (info?.midias) desenharMidias(); });
+$("#zipMidias").onchange = e => { chrome.storage.local.set({ zipMidias: e.target.checked }); desenharMidias(); };

@@ -193,6 +193,10 @@ async function baixarYoutube(job, info) {
 
 /** Baixa os arquivos de uma playlist HLS (vídeo e, se separado, áudio) e junta num MP4. */
 async function baixarHls(id, master, nome) {
+  return entregar(id, await baixarHlsBytes(id, master), nome, "video/mp4");
+}
+
+async function baixarHlsBytes(id, master) {
   const h = await Extratores.resolverHls(master);
   const juntarPartes = async (urls, rotulo) => {
     const partes = [];
@@ -209,8 +213,7 @@ async function baixarHls(id, master, nome) {
   const ent = a ? [["v.mp4", v], ["a.mp4", a]] : [["v.mp4", v]];
   const args = a ? ["-i", "v.mp4", "-i", "a.mp4", "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", "saida.mp4"]
                  : ["-i", "v.mp4", "-c", "copy", "-movflags", "+faststart", "saida.mp4"];
-  const out = await rodarFfmpeg(id, ent, args, "saida.mp4", "Juntando vídeo e áudio…");
-  return entregar(id, out, nome, "video/mp4");
+  return rodarFfmpeg(id, ent, args, "saida.mp4", "Juntando vídeo e áudio…");
 }
 
 async function baixarMidias(job, info) {
@@ -218,9 +221,27 @@ async function baixarMidias(job, info) {
   // vídeos que só vêm em HLS (alguns pins) são baixados e juntados aqui
   const escolhidas = job.escolha.indices?.length ? job.escolha.indices.map(i => info.midias[i]).filter(Boolean) : info.midias;
   const base = Extratores.nomeArquivo(info.titulo);
+  const nomeDe = (m, i) => `${base}${escolhidas.length > 1 ? ` (${i + 1})` : ""}.${m.ext || (m.tipo === "imagem" ? "jpg" : "mp4")}`;
+  if (job.escolha.zip && escolhidas.length > 1) {
+    // baixa tudo aqui e entrega um .zip só
+    const conteudo = [];
+    for (const [i, m] of escolhidas.entries()) {
+      if (cancelados.has(job.id)) throw new Error("cancelado");
+      const rotulo = `Baixando ${i + 1}/${escolhidas.length}`;
+      let dados;
+      if (m.hls) dados = await baixarHlsBytes(job.id, m.hls);
+      else {
+        try { dados = await baixarPartes(job.id, m.url, 0, rotulo); }
+        catch (e) { if (!m.reserva || /cancelado/.test(e.message)) throw e; dados = await baixarPartes(job.id, m.reserva, 0, rotulo); }
+      }
+      conteudo.push({ nome: nomeDe(m, i), dados });
+    }
+    avisar(job.id, "processando", null, "Juntando no .zip…");
+    return [entregar(job.id, Zip.criar(conteudo), `${base}.zip`, "application/zip")];
+  }
   const arquivos = [];
   for (const [i, m] of escolhidas.entries()) {
-    const nome = `${base}${escolhidas.length > 1 ? ` (${i + 1})` : ""}.${m.ext || (m.tipo === "imagem" ? "jpg" : "mp4")}`;
+    const nome = nomeDe(m, i);
     if (m.hls) arquivos.push(await baixarHls(job.id, m.hls, nome));
     else arquivos.push({ url: m.url, reserva: m.reserva, nome });
   }

@@ -38,6 +38,9 @@ object Config {
     var audioKbps: Int
         get() = i("audioKbps", 192)
         set(v) = salvar { putInt("audioKbps", v) }
+    var zipImagens: Boolean
+        get() = b("zipImagens", false)
+        set(v) = salvar { putBoolean("zipImagens", v) }
     var usarCookies: Boolean
         get() = b("usarCookies", true)
         set(v) = salvar { putBoolean("usarCookies", v) }

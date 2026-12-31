@@ -227,6 +227,7 @@ internal fun CorpoMenu(
         mutableStateOf(AUDIOS.firstOrNull { it.formato == Config.audioFormato && (it.formato == "m4a" || it.kbps == Config.audioKbps) } ?: AUDIOS[1])
     }
 
+    var zip by remember { mutableStateOf(Config.zipImagens) }
     val resumo = (analise as? Analise.Pronta)?.r
     val soImagem = (analise as? Analise.Imagens)?.post
     val site = if (unico) Midia.site(urls.first()) else null
@@ -286,6 +287,10 @@ internal fun CorpoMenu(
                         "Ela${if (soImagem.imagens.size > 1) "s" else ""} vai${if (soImagem.imagens.size > 1) "o" else ""} em tamanho original.",
                     color = Cor.texto, fontSize = 14.sp
                 )
+                if (soImagem.imagens.size > 1) {
+                    Spacer(Modifier.height(8.dp))
+                    LinhaSwitch("Juntar num arquivo .zip", zip) { zip = it; Config.zipImagens = it }
+                }
             } else {
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -345,6 +350,7 @@ internal fun CorpoMenu(
                             audioFormato = opAudio.formato,
                             audioKbps = opAudio.kbps.takeIf { it > 0 } ?: 192,
                             soImagem = soImagem != null,
+                            zip = zip && (soImagem?.imagens?.size ?: 0) > 1,
                         )
                     )
                 },
@@ -353,7 +359,7 @@ internal fun CorpoMenu(
             ) {
                 Icon(Icons.Default.Download, null); Spacer(Modifier.width(8.dp))
                 Text(
-                    if (soImagem != null) (if (soImagem.imagens.size > 1) "Baixar ${soImagem.imagens.size} imagens" else "Baixar imagem")
+                    if (soImagem != null) (if (soImagem.imagens.size > 1) "Baixar ${soImagem.imagens.size} imagens" + (if (zip) " (.zip)" else "") else "Baixar imagem")
                     else "Baixar" + (tamanhoEscolhido?.let { " · $it" } ?: ""),
                     fontWeight = FontWeight.SemiBold, fontSize = 16.sp
                 )

@@ -32,6 +32,7 @@ data class Opcoes(
     val audioFormato: String = "mp3",  // "mp3" ou "m4a" (original, sem reconverter)
     val audioKbps: Int = 192,
     val soImagem: Boolean = false,     // post do X/Pinterest só com imagem: pula o yt-dlp
+    val zip: Boolean = false,          // várias imagens: juntar num arquivo .zip
 )
 
 data class Job(
@@ -190,8 +191,13 @@ object Fila {
                 }
                 if (post.imagens.isEmpty()) throw erroOriginal ?: IllegalStateException("Nenhuma imagem ou vídeo encontrado nesse post.")
                 mudar(id) { it.copy(titulo = it.titulo ?: post.titulo, imagem = true, status = Status.BAIXANDO) }
-                Midia.baixar(post, pasta) { i, n ->
+                val arquivos = Midia.baixar(post, pasta) { i, n ->
                     mudar(id) { it.copy(pct = if (n > 0) i * 100f / n else null, item = if (n > 1) "${minOf(i + 1, n)}/$n" else null) }
+                }
+                if (job.opcoes.zip && arquivos.size > 1) {
+                    mudar(id) { it.copy(status = Status.PROCESSANDO, item = "juntando no .zip") }
+                    val zip = Midia.zipar(arquivos, File(pasta, "${Midia.nomeBase(post)}.zip"))
+                    Registro.i("[$id] ${arquivos.size} imagens juntadas em ${zip.name} (${zip.length() / 1024} KB)")
                 }
             }
             if (job.opcoes.soImagem) baixarImagens(null) else

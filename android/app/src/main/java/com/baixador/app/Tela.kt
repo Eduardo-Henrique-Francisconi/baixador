@@ -359,7 +359,7 @@ private fun Rotulo(t: String) {
 }
 
 @Composable
-private fun LinhaSwitch(texto: String, valor: Boolean, enabled: Boolean = true, aoMudar: (Boolean) -> Unit) {
+internal fun LinhaSwitch(texto: String, valor: Boolean, enabled: Boolean = true, aoMudar: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(texto, fontSize = 14.sp, color = if (enabled) Cor.texto else Cor.fraco, modifier = Modifier.weight(1f))
         Switch(valor, aoMudar, enabled = enabled)
