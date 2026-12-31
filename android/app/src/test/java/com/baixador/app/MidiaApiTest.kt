@@ -16,6 +16,14 @@ class MidiaApiTest {
         assertTrue(!p.titulo!!.contains("t.co"))
     }
 
+    @Test fun xSensivelPeloVxtwitter() {
+        val p = Midia.lerVxtwitter(recurso("vxtwitter_14_fotos.json"), "2136601992051196404")
+        assertEquals(14, p.imagens.size)
+        assertEquals("https://pbs.twimg.com/media/Haa8DlPXoAAViZe?format=jpg&name=orig", p.imagens.first())
+        assertTrue(p.titulo!!.startsWith("@FusionFur - Thank you all"))
+        assertTrue(!p.titulo!!.contains("t.co"))
+    }
+
     @Test fun pinterestOriginalComReserva() {
         val p = Midia.lerPinResource(recurso("pinresource.json"), "1047790669580237352")
         assertEquals(listOf("https://i.pinimg.com/originals/5d/35/48/5d35.jpg"), p.imagens)

@@ -99,10 +99,13 @@ object Midia {
     /** X: todas as imagens do post (até 4, ou mais em posts longos) pela API pública do fxtwitter. */
     private fun imagensX(url: String): Post {
         val id = RE_TWEET.find(url)?.groupValues?.get(1) ?: return Post(null, emptyList())
-        return runCatching { imagensXFx(id) }
-            .onFailure { Registro.w("X via fxtwitter falhou (${it.message}); tentando o endpoint do X") }
-            .getOrNull()?.takeIf { it.imagens.isNotEmpty() }
-            ?: imagensXSyndication(id)
+        // fxtwitter -> vxtwitter (aceita posts sensíveis) -> endpoint do próprio X
+        for ((nome, fonte) in listOf<Pair<String, (String) -> Post>>("fxtwitter" to ::imagensXFx, "vxtwitter" to ::imagensXVx)) {
+            runCatching { fonte(id) }
+                .onFailure { Registro.w("X via $nome falhou: ${it.message}") }
+                .getOrNull()?.takeIf { it.imagens.isNotEmpty() }?.let { return it }
+        }
+        return imagensXSyndication(id)
     }
 
     private fun imagensXFx(id: String): Post = lerFxtwitter(baixarTexto("https://api.fxtwitter.com/status/$id"), id)
@@ -120,6 +123,26 @@ object Midia {
         }
         val autor = t.optJSONObject("author")?.optString("screen_name")?.ifBlank { null }
         val texto = t.optString("text").replace(Regex("""\s*https://t\.co/\S+"""), "").trim()
+        val titulo = listOfNotNull(autor?.let { "@$it" }, texto.take(80).ifBlank { null }).joinToString(" - ").ifBlank { "post $id" }
+        return Post(titulo, lista.distinct())
+    }
+
+    private fun imagensXVx(id: String): Post = lerVxtwitter(baixarTexto("https://api.vxtwitter.com/i/status/$id"), id)
+        .also { Registro.i("X (vxtwitter): ${it.imagens.size} imagem(ns) no post $id") }
+
+    /** Lê a resposta do vxtwitter (separado para os testes). */
+    internal fun lerVxtwitter(json: String, id: String): Post {
+        val j = JSONObject(json)
+        if (!j.has("tweetID")) error("post não encontrado")
+        val lista = mutableListOf<String>()
+        j.optJSONArray("media_extended")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val m = arr.getJSONObject(i)
+                if (m.optString("type") == "image") m.optString("url").takeIf { it.isNotBlank() }?.let { lista += original(it) }
+            }
+        }
+        val autor = j.optString("user_screen_name").ifBlank { null }
+        val texto = j.optString("text").replace(Regex("""\s*https://t\.co/\S+"""), "").trim()
         val titulo = listOfNotNull(autor?.let { "@$it" }, texto.take(80).ifBlank { null }).joinToString(" - ").ifBlank { "post $id" }
         return Post(titulo, lista.distinct())
     }

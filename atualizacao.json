@@ -1,8 +1,8 @@
 {
   "aviso": "",
   "extensao": {
-    "versao": "2.9.0",
-    "novidades": "Opção \"Juntar num arquivo .zip\" para baixar todas as mídias de um post de uma vez."
+    "versao": "2.9.1",
+    "novidades": "Posts do X marcados como sensíveis agora baixam (via vxtwitter quando o fxtwitter recusa)."
   },
   "apk": {
     "versionCode": 14,

@@ -424,6 +424,24 @@ const Extratores = (() => {
     return { titulo, autor, midias };
   }
 
+  /** X: API pública do vxtwitter (funciona também em posts marcados como sensíveis, que o fxtwitter recusa). */
+  async function xVx(id) {
+    const r = await fetch(`https://api.vxtwitter.com/i/status/${id}`);
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j?.tweetID) throw new Error(`vxtwitter respondeu HTTP ${r.status}`);
+    const autor = j.user_screen_name ? "@" + j.user_screen_name : "";
+    const titulo = [autor, (j.text || "").replace(/\s*https:\/\/t\.co\/\S+/g, "").trim().slice(0, 80)].filter(Boolean).join(" - ") || `post ${id}`;
+    const midias = [];
+    for (const m of j.media_extended || []) {
+      if (m.type === "image") midias.push({ tipo: "imagem", ...fotoOriginal(m.url) });
+      else if ((m.type === "video" || m.type === "gif") && m.url) {
+        midias.push({ tipo: m.type === "gif" ? "gif" : "video", url: m.url, thumb: m.thumbnail_url, ext: "mp4",
+                      qualidade: m.size?.width && m.size?.height ? `${m.size.width}x${m.size.height}` : "" });
+      }
+    }
+    return { titulo, autor, midias };
+  }
+
   /** Reserva: endpoint do próprio X (às vezes volta a funcionar). */
   async function xSyndication(id) {
     const r = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&lang=pt&token=${tokenX(id)}`);
@@ -447,7 +465,7 @@ const Extratores = (() => {
   async function x(url) {
     const id = url.match(RE_TWEET)[2];
     let res = null, erro = null;
-    for (const [nome, fn] of [["fxtwitter", xFx], ["syndication", xSyndication]]) {
+    for (const [nome, fn] of [["fxtwitter", xFx], ["vxtwitter", xVx], ["syndication", xSyndication]]) {
       try { res = await fn(id); if (res.midias.length) break; }
       catch (e) { erro = e; log(`X via ${nome} falhou:`, e.message); }
     }
